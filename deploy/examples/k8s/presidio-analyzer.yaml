@@ -1,0 +1,45 @@
+# Presidio analyzer (custom image from docker/presidio-analyzer: en + de models, custom recognizers).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: presidio-analyzer
+  namespace: pii-checker
+  labels: {app.kubernetes.io/name: presidio-analyzer}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app.kubernetes.io/name: presidio-analyzer}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: presidio-analyzer}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 1001}
+      containers:
+        - name: analyzer
+          image: registry.example.com/pii-loki-checker/presidio-analyzer:0.1.0
+          env:
+            - {name: WORKERS, value: "2"}
+          ports:
+            - {name: http, containerPort: 3000}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources:
+            # Two spaCy "lg" models per worker: ~1.5 GiB per worker.
+            requests: {cpu: "1", memory: 3Gi}
+            limits: {memory: 4Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: presidio-analyzer
+  namespace: pii-checker
+spec:
+  selector: {app.kubernetes.io/name: presidio-analyzer}
+  ports:
+    - {name: http, port: 3000, targetPort: http}

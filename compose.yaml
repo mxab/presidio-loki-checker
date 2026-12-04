@@ -1,0 +1,57 @@
+# Local development stack: `mise run dev:up`, then `mise run dev:seed` and `mise run check`.
+name: pii-loki-checker
+
+services:
+  loki:
+    image: grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./dev/loki.yaml:/etc/loki/loki.yaml:ro
+    ports: ["3100:3100"]
+
+  presidio-analyzer:
+    build: ./docker/presidio-analyzer
+    image: pii-loki-checker/presidio-analyzer:dev
+    ports: ["5002:3000"]
+    environment:
+      WORKERS: "2"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  pushgateway:
+    image: prom/pushgateway:v1.11.1
+    ports: ["9091:9091"]
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --web.enable-otlp-receiver
+      - --web.enable-remote-write-receiver
+    volumes:
+      - ./dev/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+    ports: ["9090:9090"]
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.130.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./dev/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    ports: ["${OTLP_GRPC_PORT:-14317}:4317"]
+    depends_on: [loki, prometheus]
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./dev/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana:/var/lib/grafana/dashboards:ro
+    ports: ["${GRAFANA_PORT:-3030}:3000"]
+    depends_on: [loki, prometheus]

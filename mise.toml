@@ -1,0 +1,57 @@
+[tools]
+uv = "latest"
+python = "3.13"
+
+[env]
+_.python.venv = { path = ".venv", create = false }
+
+[tasks.sync]
+description = "Install dependencies"
+run = "uv sync"
+
+[tasks.fmt]
+description = "Format code"
+run = ["uv run ruff format .", "uv run ruff check --fix ."]
+
+[tasks.lint]
+description = "Lint code"
+run = ["uv run ruff format --check .", "uv run ruff check ."]
+
+[tasks.typecheck]
+description = "Type-check with pyright (strict)"
+run = "uv run pyright"
+
+[tasks.test]
+description = "Run unit + HTTP tests"
+run = "uv run pytest -m 'not integration'"
+
+[tasks."test:integration"]
+description = "Run integration tests against the local compose stack (mise run dev:up first)"
+run = "uv run pytest -m integration"
+
+[tasks.ci]
+description = "Lint, typecheck and test"
+depends = ["lint", "typecheck", "test"]
+
+[tasks."dev:up"]
+description = "Start local Loki, Presidio, Pushgateway, OTel collector, Prometheus and Grafana"
+run = "docker compose up -d --build --wait"
+
+[tasks."dev:down"]
+description = "Stop the local stack"
+run = "docker compose down -v"
+
+[tasks."dev:seed"]
+description = "Push fake PII log lines into the local Loki"
+run = "uv run python scripts/seed_logs.py"
+
+[tasks.check]
+description = "Dry-run the checker against the local stack"
+run = "uv run pii-loki-checker run --config config.example.yaml --window last:15m --lag 0s --dry-run"
+
+[tasks."docker:build"]
+description = "Build the checker and Presidio analyzer images"
+run = [
+  "docker build -t pii-loki-checker:dev .",
+  "docker build -t pii-loki-checker/presidio-analyzer:dev docker/presidio-analyzer",
+]

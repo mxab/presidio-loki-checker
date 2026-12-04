@@ -1,0 +1,85 @@
+# Recognizer registry for the analyzer. Predefined recognizers come from Presidio; custom ones
+# are regex/deny-list recognizers versioned with this repo. Every recognizer needs an instance
+# per language it should run for.
+supported_languages:
+  - en
+  - de
+global_regex_flags: 26
+
+recognizers:
+  # --- NER (spaCy): PERSON, LOCATION, NRP, DATE_TIME ----------------------------------------
+  - name: SpacyRecognizer
+    type: predefined
+
+  # --- language-independent pattern recognizers (one instance per supported language) -----
+  - name: EmailRecognizer
+    type: predefined
+  - name: IbanRecognizer
+    type: predefined
+  - name: IpRecognizer
+    type: predefined
+  - name: PhoneRecognizer
+    type: predefined
+  - name: CryptoRecognizer
+    type: predefined
+  - name: MacAddressRecognizer
+    type: predefined
+  - name: UrlRecognizer
+    type: predefined
+  - name: CreditCardRecognizer
+    type: predefined
+    supported_languages:
+      - language: en
+        context: [credit, card, visa, mastercard, cc, amex, discover, jcb, diners, maestro]
+      - language: de
+        context: [kreditkarte, karte, visa, mastercard, amex, maestro, kartennummer]
+  # Timestamps are everywhere in logs; DateRecognizer would flag nearly every line.
+  - name: DateRecognizer
+    type: predefined
+    enabled: false
+
+  # --- English-only predefined recognizers ------------------------------------------------
+  - name: UsSsnRecognizer
+    type: predefined
+    supported_languages: [en]
+  - name: UsPassportRecognizer
+    type: predefined
+    supported_languages: [en]
+
+  # --- Custom recognizers -----------------------------------------------------------------
+  - name: DeTaxIdRecognizer
+    type: custom
+    supported_entity: DE_TAX_ID
+    supported_languages:
+      - language: de
+        context: [steuer-id, steueridentifikationsnummer, steuerid, idnr, tin]
+      - language: en
+        context: [tax, tin, steuer-id]
+    patterns:
+      # 11 digits, first digit non-zero (weak on its own; context raises the score)
+      - name: de_tax_id
+        regex: "\\b[1-9]\\d{10}\\b"
+        score: 0.3
+
+  - name: DeIdCardRecognizer
+    type: custom
+    supported_entity: DE_ID_CARD
+    supported_languages:
+      - language: de
+        context: [personalausweis, ausweisnummer, ausweis]
+      - language: en
+        context: [id card, identity card, personalausweis]
+    patterns:
+      - name: de_id_card
+        regex: "\\b[CFGHJKLMNPRTVWXYZ][CFGHJKLMNPRTVWXYZ0-9]{8}\\d?\\b"
+        score: 0.2
+
+  # Example of an organisation-specific identifier. Adjust or remove.
+  - name: InternalUserIdRecognizer
+    type: custom
+    supported_entity: INTERNAL_USER_ID
+    supported_languages: [en, de]
+    patterns:
+      - name: usr_id
+        regex: "\\busr_[a-z0-9]{12}\\b"
+        score: 0.9

@@ -1,0 +1,74 @@
+# pii-loki-checker configuration. Every value can be overridden with PII_* env vars using
+# "__" for nesting, e.g. PII_LOKI__AUTH__PASSWORD, PII_PRESIDIO__URL, PII_HASH_KEY.
+
+loki:
+  url: http://localhost:3100
+  # Via Grafana instead: url: https://grafana.example/api/datasources/proxy/uid/<loki-uid>
+  auth: {type: none}
+  # auth: {type: basic, username: checker}          # password via PII_LOKI__AUTH__PASSWORD
+  # auth: {type: bearer}                             # token via PII_LOKI__AUTH__TOKEN
+  # tenant_id: team-a                                # sent as X-Scope-OrgID
+  page_size: 5000
+  timeout: 60s
+
+presidio:
+  url: http://localhost:5002
+  concurrency: 32
+  timeout: 10s
+
+# Default window when --window/--from are not given; lag allows for late ingestion.
+window: last-hour
+lag: 5m
+fail_on_findings: true
+# hash_key: set PII_HASH_KEY to get HMAC-SHA256 text hashes instead of plain SHA-256
+
+# Entities that make sense for logs. DATE_TIME is left out on purpose: every line has a timestamp.
+x-common-entities: &entities
+  - EMAIL_ADDRESS
+  - PHONE_NUMBER
+  - CREDIT_CARD
+  - IBAN_CODE
+  - IP_ADDRESS
+  - PERSON
+  - CRYPTO
+  - US_SSN
+  - DE_TAX_ID
+  - INTERNAL_USER_ID
+
+targets:
+  - name: shop
+    query: '{job="demo", app="shop"}'
+    languages: [en]
+    entities: *entities
+    score_threshold: 0.5
+    allow_list: [noreply@example.com]
+    metric_labels: [namespace, app]
+
+  - name: billing
+    query: '{job="demo", app="billing"}'
+    languages: [de]
+    entities: *entities
+    metric_labels: [namespace, app]
+
+  # OTLP-ingested logs: JSON body + attributes stored as structured metadata.
+  - name: checkout
+    query: '{job="demo", app="checkout"}'
+    languages: [en, de]
+    entities: *entities
+    max_lines: 100000
+    metric_labels: [namespace, app]
+    scan:
+      line: {mode: json}            # scan every string leaf; or json_fields: [msg]
+      structured_metadata:
+        enabled: true
+        include: ["*"]
+        exclude: [trace_id, span_id, service_*]
+      field_as_metric_label: true
+
+sinks:
+  - type: stdout_json
+  - type: pushgateway
+    url: http://localhost:9091
+  - type: otlp
+    endpoint: http://localhost:14317  # local compose stack maps the collector to 14317
+    signals: [metrics, logs]

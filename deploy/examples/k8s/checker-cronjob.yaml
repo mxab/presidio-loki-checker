@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pii-loki-checker
+  namespace: pii-checker
+data:
+  config.yaml: |
+    loki:
+      url: http://loki-gateway.monitoring.svc
+      auth: {type: basic, username: pii-checker}   # password from the Secret below
+      # tenant_id: team-a
+    presidio:
+      url: http://presidio-analyzer.pii-checker.svc:3000
+      concurrency: 32
+    window: last-hour
+    lag: 5m
+    targets:
+      - name: prod
+        query: '{namespace="prod"}'
+        languages: [en, de]
+        entities: [EMAIL_ADDRESS, PHONE_NUMBER, CREDIT_CARD, IBAN_CODE, IP_ADDRESS, PERSON, DE_TAX_ID]
+        metric_labels: [namespace, app]
+        max_lines: 2000000
+    sinks:
+      - type: stdout_json
+      - type: otlp
+        endpoint: http://alloy.monitoring.svc:4317
+        signals: [metrics, logs]
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: pii-loki-checker
+  namespace: pii-checker
+type: Opaque
+stringData:
+  PII_LOKI__AUTH__PASSWORD: change-me
+  PII_HASH_KEY: change-me-to-a-long-random-string
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pii-loki-checker
+  namespace: pii-checker
+spec:
+  # 7 minutes past the hour: last-hour with lag 5m is then complete.
+  schedule: "7 * * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 1800
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3300
+      # Exit code 1 means "PII found", not a crash: don't retry it.
+      podFailurePolicy:
+        rules:
+          - action: FailJob
+            onExitCodes: {operator: In, values: [1]}
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext: {runAsNonRoot: true, runAsUser: 10001}
+          containers:
+            - name: checker
+              image: registry.example.com/pii-loki-checker:0.1.0
+              args: [run, --config, /etc/pii-loki-checker/config.yaml, --window, last-hour]
+              envFrom:
+                - secretRef: {name: pii-loki-checker}
+              volumeMounts:
+                - {name: config, mountPath: /etc/pii-loki-checker, readOnly: true}
+              resources:
+                requests: {cpu: 250m, memory: 256Mi}
+                limits: {memory: 1Gi}
+          volumes:
+            - name: config
+              configMap: {name: pii-loki-checker}
