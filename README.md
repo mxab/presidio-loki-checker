@@ -161,6 +161,11 @@ To add a language: add the model to `nlp-config.yaml` and the language to `analy
 
 * `Dockerfile`: checker image (uv, multi-stage, non-root).
   `docker run … pii-loki-checker:… run -c /etc/pii-loki-checker/config.yaml`
+* [`.github/workflows/docker.yaml`](.github/workflows/docker.yaml): runs `mise run ci`, then
+  builds both images for `linux/amd64` and `linux/arm64` and pushes them to GHCR:
+  `ghcr.io/mxab/presidio-loki-checker` and `ghcr.io/mxab/presidio-loki-checker-presidio-analyzer`.
+  Tags: `main`/`latest`, `sha-<short>`, and `X.Y.Z`/`X.Y` for `vX.Y.Z` git tags. Pull requests
+  build without pushing.
 * [`deploy/examples/k8s`](deploy/examples/k8s): Presidio Deployment + Service, and the checker
   CronJob with `concurrencyPolicy: Forbid`. A `podFailurePolicy` stops exit code 1 (PII found)
   from being retried.

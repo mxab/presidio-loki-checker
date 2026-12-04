@@ -25,7 +25,7 @@ job "pii-loki-checker" {
       driver = "docker"
 
       config {
-        image = "registry.example.com/pii-loki-checker:0.1.0"
+        image = "ghcr.io/mxab/presidio-loki-checker:0.1.0"
         args  = ["run", "--config", "/local/config.yaml", "--window", "last-hour"]
       }
 

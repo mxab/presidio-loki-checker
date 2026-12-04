@@ -16,7 +16,7 @@ spec:
       securityContext: {runAsNonRoot: true, runAsUser: 1001}
       containers:
         - name: analyzer
-          image: registry.example.com/pii-loki-checker/presidio-analyzer:0.1.0
+          image: ghcr.io/mxab/presidio-loki-checker-presidio-analyzer:0.1.0
           env:
             - {name: WORKERS, value: "2"}
           ports:

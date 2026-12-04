@@ -26,7 +26,7 @@ job "presidio-analyzer" {
       driver = "docker"
 
       config {
-        image = "registry.example.com/pii-loki-checker/presidio-analyzer:0.1.0"
+        image = "ghcr.io/mxab/presidio-loki-checker-presidio-analyzer:0.1.0"
         ports = ["http"]
       }
 

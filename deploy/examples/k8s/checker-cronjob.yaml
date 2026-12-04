@@ -65,7 +65,7 @@ spec:
           securityContext: {runAsNonRoot: true, runAsUser: 10001}
           containers:
             - name: checker
-              image: registry.example.com/pii-loki-checker:0.1.0
+              image: ghcr.io/mxab/presidio-loki-checker:0.1.0
               args: [run, --config, /etc/pii-loki-checker/config.yaml, --window, last-hour]
               envFrom:
                 - secretRef: {name: pii-loki-checker}
