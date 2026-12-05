@@ -20,13 +20,16 @@ for example hourly from a CronJob, and reports what it found as **metrics** and
 ```sh
 mise install            # python 3.13 + uv
 mise run sync           # uv sync
-mise run dev:up         # Loki, Presidio (en+de), Pushgateway, Prometheus, OTel Collector, Grafana
+mise run dev:up         # Presidio (en+de), Pushgateway, grafana/otel-lgtm (Loki, Prometheus, OTel Collector, Grafana)
 mise run dev:seed       # push ~500 fake log lines (some with PII) into Loki
 mise run check          # dry run: masked findings table in the terminal
 ```
 
+The observability backends run in one [`grafana/otel-lgtm`](https://github.com/grafana/docker-otel-lgtm)
+container. Its Loki and Prometheus configs are replaced with `dev/loki.yaml` and `dev/prometheus.yaml`.
 Grafana runs at <http://localhost:3030> (`GRAFANA_PORT`). It has the provisioned dashboard
-*PII in Logs*. The OTel Collector listens on `localhost:14317` (`OTLP_GRPC_PORT`).
+*PII in Logs*. The OTel Collector listens on `localhost:14317` (`OTLP_GRPC_PORT`), Loki on
+`localhost:3100` and Prometheus on `localhost:9090`.
 
 ## CLI
 

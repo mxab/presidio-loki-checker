@@ -3,4 +3,4 @@ providers:
   - name: pii-loki-checker
     type: file
     options:
-      path: /var/lib/grafana/dashboards
+      path: /otel-lgtm/dashboards/pii-loki-checker

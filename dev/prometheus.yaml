@@ -1,5 +1,22 @@
+# Prometheus config for local development. It replaces /otel-lgtm/prometheus.yaml in the grafana/otel-lgtm image.
+# The otlp/storage settings are the image's own settings; the Pushgateway scrape job is added here.
 global:
   scrape_interval: 15s
+  scrape_native_histograms: true
+
+otlp:
+  keep_identifying_resource_attributes: true
+  promote_resource_attributes:
+    - service.instance.id
+    - service.name
+    - service.namespace
+    - service.version
+    - deployment.environment.name
+    - host.name
+
+storage:
+  tsdb:
+    out_of_order_time_window: 10m
 
 scrape_configs:
   - job_name: pushgateway

@@ -34,12 +34,12 @@ description = "Lint, typecheck and test"
 depends = ["lint", "typecheck", "test"]
 
 [tasks."dev:up"]
-description = "Start local Loki, Presidio, Pushgateway, OTel collector, Prometheus and Grafana"
-run = "docker compose up -d --build --wait"
+description = "Start the local stack: Presidio, Pushgateway and grafana/otel-lgtm (Loki, Prometheus, OTel collector, Grafana)"
+run = "docker compose up -d --build --wait --remove-orphans"
 
 [tasks."dev:down"]
 description = "Stop the local stack"
-run = "docker compose down -v"
+run = "docker compose down -v --remove-orphans"
 
 [tasks."dev:seed"]
 description = "Push fake PII log lines into the local Loki"

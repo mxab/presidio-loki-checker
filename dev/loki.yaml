@@ -1,4 +1,5 @@
-# Single-binary Loki for local development.
+# Loki config for local development. It replaces /otel-lgtm/loki-config.yaml in the grafana/otel-lgtm image.
+# It is based on the image's config, with limits the seeder and checker need.
 auth_enabled: false
 
 server:
@@ -7,11 +8,11 @@ server:
 
 common:
   instance_addr: 127.0.0.1
-  path_prefix: /loki
+  path_prefix: /data/loki
   storage:
     filesystem:
-      chunks_directory: /loki/chunks
-      rules_directory: /loki/rules
+      chunks_directory: /data/loki/chunks
+      rules_directory: /data/loki/rules
   replication_factor: 1
   ring:
     kvstore:
@@ -32,11 +33,20 @@ limits_config:
   reject_old_samples: false
   max_entries_limit_per_query: 5000
 
-# Ephemeral dev instance (no volume): no WAL. Also avoids Loki refusing writes ("Ingester is
-# shutting down") when the Docker VM disk is >90% full.
+# This dev instance is ephemeral (no volume), so the WAL is off. That also stops Loki refusing
+# writes ("Ingester is shutting down") when the Docker VM disk is over 90% full.
 ingester:
   wal:
     enabled: false
+  lifecycler:
+    min_ready_duration: 1s
 
 pattern_ingester:
   enabled: false
+
+frontend:
+  scheduler_dns_lookup_period: 1s
+  address: 127.0.0.1
+
+query_scheduler:
+  use_scheduler_ring: false
