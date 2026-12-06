@@ -28,10 +28,16 @@ def build_sinks(settings: Settings, dry_run: bool) -> Sequence[FindingSink]:
             case StdoutJsonSinkConfig():
                 sinks.append(StdoutJsonSink())
             case PushgatewaySinkConfig():
-                sinks.append(PushgatewaySink(cfg, settings.targets))
+                sinks.append(
+                    PushgatewaySink(
+                        cfg, settings.targets, label_prefix=settings.metric_label_prefix
+                    )
+                )
             case OtlpSinkConfig():
                 # Imported lazily: the OTel/gRPC stack is heavy and optional at runtime.
                 from pii_loki_checker.sinks.otlp import OtlpSink  # noqa: PLC0415
 
-                sinks.append(OtlpSink(cfg, settings.targets))
+                sinks.append(
+                    OtlpSink(cfg, settings.targets, label_prefix=settings.metric_label_prefix)
+                )
     return sinks

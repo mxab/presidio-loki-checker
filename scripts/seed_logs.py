@@ -1,6 +1,7 @@
 """Push fake log lines (some containing PII) into a local Loki for development.
 
 Usage: uv run python scripts/seed_logs.py [--loki URL] [--minutes 60] [--lines 500]
+                                         [--otel-lines 300]
 """
 
 from __future__ import annotations
@@ -82,6 +83,74 @@ def build_streams(minutes: int, lines: int, seed: int) -> list[dict[str, Any]]:
     ]
 
 
+# OTel services: (service.name, service.namespace, deployment.environment.name). Loki turns
+# these resource attributes into the index labels service_name, service_namespace and
+# deployment_environment_name.
+OTEL_SERVICES = [
+    ("cart", "webshop", "production"),
+    ("cart", "webshop", "staging"),
+    ("payments", "webshop", "production"),
+    ("ledger", "finance", "production"),
+]
+OTEL_TEMPLATES: list[tuple[str, dict[str, str]]] = [
+    ("item added to cart", {}),
+    ("checkout started for {email}", {"enduser.id": "u-{n}"}),
+    ("charge declined for card {card}", {"payment.method": "card"}),
+    ("refund issued", {"customer.email": "{email}"}),
+    ("booking {n} posted to IBAN {iban}", {}),
+    ("request served in {ms}ms", {"http.route": "/api/cart/{n}"}),
+]
+
+
+def _otlp_value(value: str | int) -> dict[str, Any]:
+    return {"intValue": str(value)} if isinstance(value, int) else {"stringValue": value}
+
+
+def _otlp_attrs(attrs: dict[str, Any]) -> list[dict[str, Any]]:
+    return [{"key": k, "value": _otlp_value(v)} for k, v in attrs.items()]
+
+
+def build_otlp_logs(minutes: int, lines: int, seed: int) -> dict[str, Any]:
+    """OTLP/JSON logs request, as an OTel SDK or collector would send it."""
+    rng = random.Random(seed)
+    now_ns = time.time_ns()
+    span_ns = minutes * 60 * 1_000_000_000
+    records: dict[tuple[str, str, str], list[dict[str, Any]]] = {s: [] for s in OTEL_SERVICES}
+    for _ in range(lines):
+        service = rng.choice(OTEL_SERVICES)
+        template, attr_templates = rng.choice(OTEL_TEMPLATES)
+        attrs = {k: fill(v, rng) for k, v in attr_templates.items()}
+        records[service].append(
+            {
+                "timeUnixNano": str(now_ns - rng.randint(0, span_ns)),
+                "severityText": "INFO",
+                "severityNumber": 9,
+                "body": {"stringValue": fill(template, rng)},
+                "attributes": _otlp_attrs(attrs),
+                "traceId": uuid.uuid4().hex,
+                "spanId": uuid.uuid4().hex[:16],
+            }
+        )
+    return {
+        "resourceLogs": [
+            {
+                "resource": {
+                    "attributes": _otlp_attrs(
+                        {
+                            "service.name": name,
+                            "service.namespace": namespace,
+                            "deployment.environment.name": env,
+                            "service.instance.id": f"{name}-{env}-0",
+                        }
+                    )
+                },
+                "scopeLogs": [{"scope": {"name": "seed_logs"}, "logRecords": recs}],
+            }
+            for (name, namespace, env), recs in records.items()
+        ]
+    }
+
+
 def wait_ready(client: httpx.Client, timeout: float = 120) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -99,6 +168,7 @@ def main() -> None:
     parser.add_argument("--loki", default="http://localhost:3100")
     parser.add_argument("--minutes", type=int, default=60)
     parser.add_argument("--lines", type=int, default=500)
+    parser.add_argument("--otel-lines", type=int, default=300)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
@@ -107,8 +177,15 @@ def main() -> None:
         streams = build_streams(args.minutes, args.lines, args.seed)
         resp = client.post("/loki/api/v1/push", json={"streams": streams})
         resp.raise_for_status()
+        # Loki's native OTLP endpoint, the same path the OTel collector exports to.
+        otlp = build_otlp_logs(args.minutes, args.otel_lines, args.seed)
+        resp = client.post("/otlp/v1/logs", json=otlp)
+        resp.raise_for_status()
     total = sum(len(s["values"]) for s in streams)
     print(f"pushed {total} lines spread over the last {args.minutes} minutes to {args.loki}")
+    print(
+        f"pushed {args.otel_lines} OTLP log records ({len(OTEL_SERVICES)} services) to {args.loki}"
+    )
 
 
 if __name__ == "__main__":

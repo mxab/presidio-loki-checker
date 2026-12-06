@@ -25,9 +25,16 @@ mise run dev:seed       # push ~500 fake log lines (some with PII) into Loki
 mise run check          # dry run: masked findings table in the terminal
 ```
 
+`mise run dev:seed` also sends OTLP log records for a few OTel services to Loki.
+`mise run check:otel` scans them with [`config.otel.example.yaml`](config.otel.example.yaml). It copies
+`service_name`, `service_namespace` and `deployment_environment_name` onto the metrics as
+`log_service_name` etc. (`metric_label_prefix: log_`), and
+`field_as_metric_label` shows whether the PII was in the log body (`line`) or an attribute
+(`sm.customer_email`).
+
 The observability backends run in one [`grafana/otel-lgtm`](https://github.com/grafana/docker-otel-lgtm)
 container. Its Loki and Prometheus configs are replaced with `dev/loki.yaml` and `dev/prometheus.yaml`.
-Grafana runs at <http://localhost:3030> (`GRAFANA_PORT`). It has the provisioned dashboard
+Grafana runs at <http://localhost:3000> (`GRAFANA_PORT`). It has the provisioned dashboard
 *PII in Logs*. The OTel Collector listens on `localhost:14317` (`OTLP_GRPC_PORT`), Loki on
 `localhost:3100` and Prometheus on `localhost:9090`.
 
@@ -135,7 +142,9 @@ Any combination of sinks can be enabled at the same time:
 
 Counters are **per-run totals**: every run is a fresh process or push. Query them with
 `last_over_time(...)`, not `rate()`. If both Pushgateway and OTLP feed the same Prometheus,
-collapse them with `max without (instance)`. The dashboard already does this.
+collapse them with `max without (instance)`. The dashboard already does this. This only works if the OTLP
+series carry no extra labels: if your backend promotes OTel resource attributes (e.g.
+`service.instance.id`, which is new every run), use only one of the two metric sinks.
 
 | metric | labels |
 |---|---|
@@ -144,6 +153,12 @@ collapse them with `max without (instance)`. The dashboard already does this.
 | `pii_analyze_errors_total`, `pii_json_parse_failures_total`, `pii_max_lines_reached_total` | `target` |
 | `pii_target_failed` | `target` |
 | `pii_run_duration_seconds`, `pii_window_{start,end}_timestamp_seconds`, `pii_run_last_success_timestamp_seconds` | – |
+
+Stream labels keep their name on metrics (`.` and other invalid characters become `_`; reserved
+names such as `job` become `stream_job`). Set the top-level `metric_label_prefix` (e.g. `log_`)
+to prefix them all. This matters for OTel labels such as `service_name`: on a metric they would
+read as the service that *emitted* it, and they collide with resource attributes promoted to
+labels or joined from `target_info`. With the prefix they become `log_service_name` etc.
 
 Alert on `time() - pii_run_last_success_timestamp_seconds > 7200` (job not running or failing)
 and on `pii_findings_total > 0`.

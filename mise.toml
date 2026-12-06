@@ -49,6 +49,10 @@ run = "uv run python scripts/seed_logs.py"
 description = "Dry-run the checker against the local stack"
 run = "uv run pii-loki-checker run --config config.example.yaml --window last:15m --lag 0s --dry-run"
 
+[tasks."check:otel"]
+description = "Dry-run the OTel example (per service/namespace/environment) against the local stack"
+run = "uv run pii-loki-checker run --config config.otel.example.yaml --window last:15m --lag 0s --dry-run"
+
 [tasks."docker:build"]
 description = "Build the checker and Presidio analyzer images"
 run = [

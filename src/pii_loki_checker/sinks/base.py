@@ -50,9 +50,9 @@ class NullSink:
         pass
 
 
-def metric_label_name(stream_label: str) -> str:
+def metric_label_name(stream_label: str, prefix: str = "") -> str:
     """Sanitize a stream label for use as a metric label, avoiding reserved names."""
-    name = _INVALID.sub("_", stream_label)
+    name = prefix + _INVALID.sub("_", stream_label)
     if not name or name[0].isdigit() or name in RESERVED_LABELS or name.startswith("__"):
         name = f"stream_{name}"
     return name
@@ -64,11 +64,11 @@ class MetricLabelSchema:
     Targets that don't select a given stream label report it as an empty string.
     """
 
-    def __init__(self, targets: Sequence[TargetConfig]) -> None:
+    def __init__(self, targets: Sequence[TargetConfig], prefix: str = "") -> None:
         self.stream_labels: dict[str, str] = {}
         for t in targets:
             for label in t.metric_labels:
-                self.stream_labels.setdefault(label, metric_label_name(label))
+                self.stream_labels.setdefault(label, metric_label_name(label, prefix))
         self.with_field = any(t.scan.field_as_metric_label for t in targets)
 
     @property

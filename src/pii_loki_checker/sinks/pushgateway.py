@@ -26,9 +26,15 @@ type _Handler = Callable[..., Callable[[], None]]
 
 
 class PushgatewaySink:
-    def __init__(self, cfg: PushgatewaySinkConfig, targets: Sequence[TargetConfig]) -> None:
+    def __init__(
+        self,
+        cfg: PushgatewaySinkConfig,
+        targets: Sequence[TargetConfig],
+        *,
+        label_prefix: str = "",
+    ) -> None:
         self._cfg = cfg
-        self._schema = MetricLabelSchema(targets)
+        self._schema = MetricLabelSchema(targets, label_prefix)
         # Per-run pushes make *_created series meaningless noise.
         disable_created_metrics()
         self.registry = CollectorRegistry()

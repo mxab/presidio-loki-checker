@@ -21,6 +21,7 @@ window: last-hour
 lag: 5m
 fail_on_findings: true
 # hash_key: set PII_HASH_KEY to get HMAC-SHA256 text hashes instead of plain SHA-256
+# metric_label_prefix: log_   # metric_labels become log_app, log_namespace, ... (see config.otel.example.yaml)
 
 # Entities that make sense for logs. DATE_TIME is left out on purpose: every line has a timestamp.
 x-common-entities: &entities

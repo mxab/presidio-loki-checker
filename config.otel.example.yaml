@@ -1,0 +1,52 @@
+# OTel-native example: logs that apps send over OTLP, scanned per OTel service, results exported
+# over OTLP. Run it with `mise run dev:seed` and then `mise run check:otel`.
+#
+# Loki stores the OTel resource attributes service.name, service.namespace and
+# deployment.environment.name as the stream labels service_name, service_namespace and
+# deployment_environment_name. `metric_labels` copies them onto every metric, so findings can be
+# broken down per service and environment. `metric_label_prefix` renames them to log_service_name
+# etc., so they aren't mistaken for the checker's own service.name/job. `field_as_metric_label` adds which part of the record
+# held the PII: `line` (the log body) or `sm.<attribute>` (a log attribute, e.g. sm.customer_email).
+
+loki:
+  url: http://localhost:3100
+  auth: {type: none}
+
+presidio:
+  url: http://localhost:5002
+
+window: last-hour
+lag: 5m
+fail_on_findings: true
+metric_label_prefix: log_
+
+targets:
+  - name: otel-services
+    # One environment per target. An exact match is cheaper than a broad regex such as
+    # {service_namespace=~".+"}. The seeded staging logs (cart) are left out on purpose.
+    query: '{deployment_environment_name="production"}'
+    languages: [en, de]
+    entities:
+      - EMAIL_ADDRESS
+      - PHONE_NUMBER
+      - CREDIT_CARD
+      - IBAN_CODE
+      - IP_ADDRESS
+      - PERSON
+    metric_labels:
+      - service_name
+      - service_namespace
+      - deployment_environment_name
+    scan:
+      line: {mode: raw}                 # OTLP log body
+      structured_metadata:
+        enabled: true                   # OTLP log attributes, e.g. customer_email, enduser_id
+        include: ["*"]
+        # The defaults already exclude trace_id, span_id, severity_*, scope_*, service_* ...
+      field_as_metric_label: true
+
+sinks:
+  - type: stdout_json
+  - type: otlp
+    endpoint: http://localhost:14317    # local compose stack maps the collector to 14317
+    signals: [metrics, logs]

@@ -29,10 +29,11 @@ class OtlpSink:
         cfg: OtlpSinkConfig,
         targets: Sequence[TargetConfig],
         *,
+        label_prefix: str = "",
         metric_exporter: OTLPMetricExporter | None = None,
         log_exporter: OTLPLogExporter | None = None,
     ) -> None:
-        self._schema = MetricLabelSchema(targets)
+        self._schema = MetricLabelSchema(targets, label_prefix)
         resource = Resource.create({"service.name": cfg.service_name})
         headers = cfg.headers or None
 

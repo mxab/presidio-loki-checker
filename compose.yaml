@@ -32,5 +32,5 @@ services:
       - "3100:3100"
       - "9090:9090"
       - "${OTLP_GRPC_PORT:-14317}:4317"
-      - "${GRAFANA_PORT:-3030}:3000"
+      - "${GRAFANA_PORT:-3000}:3000"
     depends_on: [pushgateway]
