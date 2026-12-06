@@ -191,6 +191,22 @@ class Settings(BaseSettings):
     )
     fail_on_findings: bool = True
     max_excerpt_chars: int = Field(default=500, ge=20)
+    metric_label_prefix: str = Field(
+        default="",
+        pattern=r"^([a-zA-Z_][a-zA-Z0-9_]*)?$",
+        description=(
+            "Prepended to every metric label taken from `metric_labels`, e.g. `log_` turns "
+            "service_name into log_service_name so it can't be mistaken for (or collide with) "
+            "the checker's own OTel resource labels"
+        ),
+    )
+
+    @field_validator("metric_label_prefix")
+    @classmethod
+    def _prefix_not_reserved(cls, v: str) -> str:
+        if v.startswith("__"):
+            raise ValueError("labels starting with '__' are reserved by Prometheus")
+        return v
 
     @model_validator(mode="before")
     @classmethod

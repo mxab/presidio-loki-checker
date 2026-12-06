@@ -205,3 +205,15 @@ targets: [{{name: shop, query: '{{app="shop"}}', languages: [en]}}]
 def test_cli_config_error(tmp_path: Path) -> None:
     result = CliRunner().invoke(app, ["run", "-c", str(tmp_path / "missing.yaml")])
     assert result.exit_code == ExitCode.FAILED
+
+
+@respx.mock
+async def test_metric_label_prefix(pushed: list[dict[str, Any]]) -> None:
+    respx.get(f"{LOKI}/loki/api/v1/query_range").respond(json=loki_payload())
+    respx.post(f"{PRESIDIO}/analyze").mock(side_effect=fake_presidio)
+
+    await execute(settings(metric_label_prefix="log_"), RunOptions(window=WINDOW))
+
+    [push] = pushed
+    labels = {"target": "shop", "entity_type": "EMAIL_ADDRESS", "log_namespace": "prod"}
+    assert push["registry"].get_sample_value("pii_findings_total", labels) == 3

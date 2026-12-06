@@ -76,3 +76,28 @@ def test_example_config_is_valid() -> None:
     assert [t.name for t in s.targets] == ["shop", "billing", "checkout"]
     assert s.targets[0].entities is not None
     assert "DATE_TIME" not in s.targets[0].entities
+
+
+def test_otel_example_config_is_valid() -> None:
+    s = load_settings(Path(__file__).parents[2] / "config.otel.example.yaml")
+    assert s.metric_label_prefix == "log_"
+    [target] = s.targets
+    assert target.name == "otel-services"
+    assert target.metric_labels == [
+        "service_name",
+        "service_namespace",
+        "deployment_environment_name",
+    ]
+    assert target.scan.field_as_metric_label
+
+
+def test_metric_label_prefix(tmp_path: Path) -> None:
+    assert load_settings(write(tmp_path, BASE)).metric_label_prefix == ""
+    s = load_settings(write(tmp_path, BASE + "metric_label_prefix: log_\n"))
+    assert s.metric_label_prefix == "log_"
+
+
+@pytest.mark.parametrize("prefix", ["log-", "1log_", "__log_", "log."])
+def test_metric_label_prefix_must_be_a_valid_label_start(tmp_path: Path, prefix: str) -> None:
+    with pytest.raises(ValidationError):
+        load_settings(write(tmp_path, BASE + f"metric_label_prefix: '{prefix}'\n"))
