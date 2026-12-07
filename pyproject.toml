@@ -1,6 +1,6 @@
 [project]
 name = "pii-loki-checker"
-version = "0.1.0"
+version = "0.2.0"
 description = "Scan Grafana Loki logs for PII using Microsoft Presidio"
 readme = "README.md"
 authors = [
