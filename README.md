@@ -81,7 +81,10 @@ PII_LOKI__AUTH__PASSWORD=…  PII_LOKI__AUTH__TOKEN=…  PII_PRESIDIO__URL=…  
 **Loki access.** `url` can point at Loki itself or at Grafana's datasource proxy
 (`https://grafana.example/api/datasources/proxy/uid/<loki-uid>`). `auth` is `none`,
 `basic` (username/password), or `bearer` (e.g. a Grafana service-account token). `tenant_id`
-is sent as `X-Scope-OrgID`.
+is sent as `X-Scope-OrgID`. For a Loki behind mutual TLS, set `loki.tls.cert_file` and
+`loki.tls.key_file` (client certificate), `loki.tls.ca_file` for a private CA, and
+`loki.tls.server_name` when `url` is an IP or service-discovery address the server certificate
+does not cover. `auth` and `tls` can be combined.
 
 **Targets.** Each target is a named LogQL query with its own analysis settings:
 

@@ -141,3 +141,15 @@ async def test_rejects_metric_queries() -> None:
     )
     with pytest.raises(LokiError, match="log query"):
         await collect(make(LokiConfig(url=URL)))
+
+
+@respx.mock
+async def test_tls_server_name_sent_as_sni_extension() -> None:
+    cfg = LokiConfig.model_validate(
+        {"url": "https://10.0.0.5:8443", "tls": {"server_name": "loki.internal"}}
+    )
+    route = respx.get("https://10.0.0.5:8443/loki/api/v1/query_range").mock(
+        return_value=httpx.Response(200, json=streams())
+    )
+    assert await collect(make(cfg)) == []
+    assert route.calls[0].request.extensions["sni_hostname"] == "loki.internal"

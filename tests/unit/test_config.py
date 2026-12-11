@@ -101,3 +101,23 @@ def test_metric_label_prefix(tmp_path: Path) -> None:
 def test_metric_label_prefix_must_be_a_valid_label_start(tmp_path: Path, prefix: str) -> None:
     with pytest.raises(ValidationError):
         load_settings(write(tmp_path, BASE + f"metric_label_prefix: '{prefix}'\n"))
+
+
+def test_loki_tls_from_yaml_and_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PII_LOKI__TLS__SERVER_NAME", "loki.internal")
+    text = BASE.replace(
+        "targets:",
+        "  tls: {ca_file: /s/ca.pem, cert_file: /s/cert.pem, key_file: /s/key.pem}\ntargets:",
+        1,
+    )
+    s = load_settings(write(tmp_path, text))
+    assert s.loki.tls.cert_file == Path("/s/cert.pem")
+    assert s.loki.tls.key_file == Path("/s/key.pem")
+    assert s.loki.tls.ca_file == Path("/s/ca.pem")
+    assert s.loki.tls.server_name == "loki.internal"
+
+
+def test_loki_tls_cert_requires_key(tmp_path: Path) -> None:
+    text = BASE.replace("targets:", "  tls: {cert_file: /s/cert.pem}\ntargets:", 1)
+    with pytest.raises(ValidationError, match="cert_file and key_file"):
+        load_settings(write(tmp_path, text))
