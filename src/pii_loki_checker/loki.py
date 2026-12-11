@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import ssl
 from collections.abc import AsyncGenerator, Iterable
 from typing import Any, cast
 
@@ -14,7 +15,7 @@ from tenacity import (
     wait_exponential_jitter,
 )
 
-from pii_loki_checker.config import BasicAuth, BearerAuth, LokiConfig
+from pii_loki_checker.config import BasicAuth, BearerAuth, LokiConfig, LokiTlsConfig
 from pii_loki_checker.models import LogEntry, TimeWindow
 
 log = logging.getLogger(__name__)
@@ -26,6 +27,17 @@ CATEGORIZE_LABELS = "categorize-labels"
 
 class LokiError(RuntimeError):
     pass
+
+
+def build_ssl_context(tls: LokiTlsConfig, *, verify: bool = True) -> ssl.SSLContext:
+    """Client-side TLS context: optional private CA and optional client certificate (mTLS)."""
+    ctx = ssl.create_default_context(cafile=str(tls.ca_file) if tls.ca_file else None)
+    if not verify:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    if tls.cert_file and tls.key_file:
+        ctx.load_cert_chain(certfile=str(tls.cert_file), keyfile=str(tls.key_file))
+    return ctx
 
 
 def build_http_client(cfg: LokiConfig) -> httpx.AsyncClient:
@@ -45,7 +57,7 @@ def build_http_client(cfg: LokiConfig) -> httpx.AsyncClient:
         headers=headers,
         auth=auth,
         timeout=cfg.timeout.total_seconds(),
-        verify=cfg.verify_tls,
+        verify=build_ssl_context(cfg.tls, verify=cfg.verify_tls),
     )
 
 
@@ -61,6 +73,10 @@ class LokiClient:
     def __init__(self, http: httpx.AsyncClient, cfg: LokiConfig) -> None:
         self._http = http
         self._cfg = cfg
+        # httpcore uses sni_hostname for both SNI and certificate hostname verification.
+        self._extensions: dict[str, str] = (
+            {"sni_hostname": cfg.tls.server_name} if cfg.tls.server_name else {}
+        )
 
     async def iter_entries(
         self,
@@ -126,7 +142,9 @@ class LokiClient:
         try:
             async for attempt in retrying:
                 with attempt:
-                    resp = await self._http.get(QUERY_RANGE_PATH, params=params)
+                    resp = await self._http.get(
+                        QUERY_RANGE_PATH, params=params, extensions=self._extensions
+                    )
                     resp.raise_for_status()
                     return resp.json()
         except httpx.HTTPStatusError as exc:

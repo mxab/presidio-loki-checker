@@ -44,6 +44,29 @@ class BearerAuth(_Strict):
 Auth = Annotated[NoAuth | BasicAuth | BearerAuth, Field(discriminator="type")]
 
 
+class LokiTlsConfig(_Strict):
+    """TLS settings for the Loki connection, including a client certificate for mTLS."""
+
+    ca_file: Path | None = Field(
+        default=None, description="PEM CA bundle to verify the server with (default: system CAs)"
+    )
+    cert_file: Path | None = Field(default=None, description="PEM client certificate (mTLS)")
+    key_file: Path | None = Field(default=None, description="PEM private key for cert_file")
+    server_name: str | None = Field(
+        default=None,
+        description=(
+            "Name to send as SNI and to verify the server certificate against, for when "
+            "`url` holds an IP address or a service-discovery name the certificate does not cover"
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _cert_and_key_together(self) -> LokiTlsConfig:
+        if (self.cert_file is None) != (self.key_file is None):
+            raise ValueError("cert_file and key_file must be set together")
+        return self
+
+
 class LokiConfig(_Strict):
     url: str = Field(
         description=(
@@ -56,6 +79,7 @@ class LokiConfig(_Strict):
     timeout: Duration = timedelta(seconds=60)
     page_size: int = Field(default=5000, ge=1, le=100_000)
     verify_tls: bool = True
+    tls: LokiTlsConfig = Field(default_factory=LokiTlsConfig)
     max_retries: int = Field(default=3, ge=0)
 
     @field_validator("url")

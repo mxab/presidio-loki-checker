@@ -8,6 +8,11 @@ loki:
   # auth: {type: basic, username: checker}          # password via PII_LOKI__AUTH__PASSWORD
   # auth: {type: bearer}                             # token via PII_LOKI__AUTH__TOKEN
   # tenant_id: team-a                                # sent as X-Scope-OrgID
+  # tls:                                             # private CA and/or client certificate (mTLS)
+  #   ca_file: /secrets/ca.pem
+  #   cert_file: /secrets/cert.pem
+  #   key_file: /secrets/key.pem
+  #   server_name: loki.internal.example             # when url is an IP or discovery address
   page_size: 5000
   timeout: 60s
 
