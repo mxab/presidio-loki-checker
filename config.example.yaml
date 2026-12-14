@@ -48,6 +48,8 @@ targets:
     entities: *entities
     score_threshold: 0.5
     allow_list: [noreply@example.com]
+    # entity_match:                                  # drop detections whose text has the wrong shape
+    #   PERSON: "[^\\W\\d_]+(?:[ '.-]+[^\\W\\d_]+)+"     # two or more words of letters
     metric_labels: [namespace, app]
 
   - name: billing
