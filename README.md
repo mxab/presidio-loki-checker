@@ -95,6 +95,7 @@ does not cover. `auth` and `tls` can be combined.
 | `entities` | all | Presidio entity types to look for |
 | `score_threshold` | `0.5` | |
 | `allow_list` | `[]` | known-safe values (exact match), e.g. `noreply@company.com` |
+| `entity_match` | `{}` | entity type → regex the detected text must match in full, otherwise the detection is dropped (see Caveats) |
 | `max_lines` | none | safety cap per run (sets `max_lines_reached`) |
 | `metric_labels` | `[]` | stream labels copied onto metrics. Keep this small (cardinality) |
 | `scan.line.mode` | `raw` | `raw` or `json` (`json_fields: [msg, user.email]`; empty = every string leaf; parse failures fall back to raw) |
@@ -204,6 +205,16 @@ text only once. Shard big setups with one job per target (`--target`).
 
 * **False positives.** NER-based entities (`PERSON`, `LOCATION`, `DATE_TIME`) are noisy on
   logs. Restrict `entities` per target, use `allow_list`, and raise `score_threshold`.
+  Presidio gives every NER detection the same score, so the threshold does not separate a
+  name from an identifier such as `public_44a6cff4`. `entity_match` does, by the shape of the
+  detected text. For example, keep a `PERSON` only when it is two or more words of letters:
+
+  ```yaml
+  entity_match:
+    PERSON: "[^\\W\\d_]+(?:[ '.-]+[^\\W\\d_]+)+"
+  ```
+
+  This also drops single-word names. Detections removed this way are not counted anywhere.
 * **Feedback loop.** If the checker's own logs end up in Loki, keep them out of your target
   queries. They are masked, but scanning them is wasted work.
 * Queries must be **log** queries. Metric queries (`count_over_time`, …) are rejected.

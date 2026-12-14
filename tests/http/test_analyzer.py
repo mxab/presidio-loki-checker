@@ -117,3 +117,39 @@ async def test_service_lru_eviction() -> None:
     await svc.analyze("b", OPTS)
     await svc.analyze("a", OPTS)
     assert [c[0] for c in fake.calls] == ["a", "b", "a"]
+
+
+class FixedAnalyzer:
+    def __init__(self, detections: list[Detection]) -> None:
+        self.detections = detections
+
+    async def analyze(self, text: str, language: str, options: AnalyzeOptions) -> list[Detection]:
+        return list(self.detections)
+
+
+async def test_entity_match_drops_detections_of_the_wrong_shape() -> None:
+    text = 'schema "public_44a6cff4" owned by Erika Mustermann, mail e1@example.com'
+    spans = {
+        "PERSON": ["public_44a6cff4", "Erika Mustermann"],
+        "EMAIL_ADDRESS": ["e1@example.com"],
+    }
+    detections = [
+        Detection(entity_type=entity, start=text.index(s), end=text.index(s) + len(s), score=0.85)
+        for entity, found in spans.items()
+        for s in found
+    ]
+    svc = AnalysisService(FixedAnalyzer(detections), cache_size=10)
+    name = r"[^\W\d_]+(?:[ '.-]+[^\W\d_]+)+"
+    opts = AnalyzeOptions(
+        languages=("en",),
+        entities=None,
+        score_threshold=0.5,
+        allow_list=(),
+        entity_match=(("PERSON", name),),
+    )
+
+    kept = await svc.analyze(text, opts)
+
+    assert [text[d.start : d.end] for d in kept] == ["Erika Mustermann", "e1@example.com"]
+    # Without the option nothing is filtered, and the two do not share a cache entry.
+    assert len(await svc.analyze(text, OPTS)) == 3

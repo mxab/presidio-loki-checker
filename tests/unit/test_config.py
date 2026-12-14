@@ -121,3 +121,18 @@ def test_loki_tls_cert_requires_key(tmp_path: Path) -> None:
     text = BASE.replace("targets:", "  tls: {cert_file: /s/cert.pem}\ntargets:", 1)
     with pytest.raises(ValidationError, match="cert_file and key_file"):
         load_settings(write(tmp_path, text))
+
+
+def _with_entity_match(value: str) -> str:
+    return BASE.replace("sinks:", f"    entity_match: {value}\nsinks:", 1)
+
+
+def test_entity_match_from_yaml(tmp_path: Path) -> None:
+    text = _with_entity_match("{PERSON: '[^\\W\\d_]+( [^\\W\\d_]+)+'}")
+    s = load_settings(write(tmp_path, text))
+    assert s.targets[0].entity_match == {"PERSON": r"[^\W\d_]+( [^\W\d_]+)+"}
+
+
+def test_entity_match_rejects_an_invalid_regex(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError, match="not a valid regex"):
+        load_settings(write(tmp_path, _with_entity_match("{PERSON: '('}")))

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from pathlib import Path
 from typing import Annotated, Literal, cast
@@ -154,11 +155,30 @@ class TargetConfig(_Strict):
     entities: list[str] | None = Field(default=None, description="None = all supported")
     score_threshold: float = Field(default=0.5, ge=0, le=1)
     allow_list: list[str] = Field(default_factory=list[str])
+    entity_match: dict[str, str] = Field(
+        default_factory=dict[str, str],
+        description=(
+            "Entity type -> regular expression the detected text has to match in full; "
+            "detections of that type that do not match are dropped. For entity types found "
+            "by NER (PERSON, LOCATION, ...), whose scores do not separate names from "
+            "identifiers."
+        ),
+    )
     max_lines: int | None = Field(default=None, ge=1)
     metric_labels: list[str] = Field(
         default_factory=list[str], description="Stream labels copied onto metrics"
     )
     scan: ScanConfig = Field(default_factory=ScanConfig)
+
+    @field_validator("entity_match")
+    @classmethod
+    def _entity_match_compiles(cls, v: dict[str, str]) -> dict[str, str]:
+        for entity, pattern in v.items():
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                raise ValueError(f"entity_match[{entity!r}] is not a valid regex: {exc}") from exc
+        return v
 
 
 # --- Sinks ----------------------------------------------------------------------------------

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from collections import OrderedDict
 from collections.abc import Iterable, Sequence
 from typing import Any, Protocol, cast
@@ -28,6 +29,7 @@ class AnalyzeOptions(BaseModel):
     entities: tuple[str, ...] | None
     score_threshold: float
     allow_list: tuple[str, ...]
+    entity_match: tuple[tuple[str, str], ...] = ()
 
     @classmethod
     def for_target(cls, target: TargetConfig) -> AnalyzeOptions:
@@ -36,6 +38,7 @@ class AnalyzeOptions(BaseModel):
             entities=tuple(target.entities) if target.entities else None,
             score_threshold=target.score_threshold,
             allow_list=tuple(target.allow_list),
+            entity_match=tuple(sorted(target.entity_match.items())),
         )
 
 
@@ -127,6 +130,21 @@ def merge_detections(results: Iterable[Sequence[Detection]]) -> list[Detection]:
     return sorted(best.values(), key=lambda d: (d.start, d.end, d.entity_type))
 
 
+def filter_by_entity_match(
+    text: str, detections: Sequence[Detection], entity_match: Sequence[tuple[str, str]]
+) -> list[Detection]:
+    """Drop detections whose text does not fully match the regex set for their entity type."""
+    if not entity_match:
+        return list(detections)
+    patterns = {entity: re.compile(pattern) for entity, pattern in entity_match}
+    return [
+        d
+        for d in detections
+        if (pattern := patterns.get(d.entity_type)) is None
+        or pattern.fullmatch(text[d.start : d.end])
+    ]
+
+
 class AnalysisService:
     """Multi-language analysis with an in-run LRU cache and in-flight request coalescing.
 
@@ -172,4 +190,4 @@ class AnalysisService:
         results = await asyncio.gather(
             *(self._analyzer.analyze(text, lang, options) for lang in options.languages)
         )
-        return merge_detections(results)
+        return filter_by_entity_match(text, merge_detections(results), options.entity_match)
